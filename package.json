@@ -1,0 +1,6 @@
+{
+  "name": "wumpus-simtest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Headless simulation harness that measures the Wumpus AI win rate"
+}

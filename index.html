@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wumpus World · Knowledge-Based Agent</title>
+<style>
+/* =====================================================================
+   THEME / BASE
+   ===================================================================== */
+:root{
+  --bg0:#05070f;
+  --bg1:#0a0f1e;
+  --panel:linear-gradient(165deg,rgba(24,33,58,.92),rgba(11,16,30,.92));
+  --panel-solid:#0f1626;
+  --border:#243252;
+  --border2:#35486e;
+  --text:#edf2ff;
+  --muted:#92a2c0;
+  --accent:#8b5cf6;
+  --accent2:#22d3ee;
+  --good:#34d399;
+  --bad:#fb7185;
+  --warn:#fbbf24;
+  --gold:#facc15;
+  --gap:7px;
+  --cell-px:60px;
+  --radius:18px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1150px 700px at 10% -14%, #20305e 0%, transparent 58%),
+    radial-gradient(950px 640px at 104% -6%, #3c1d5e 0%, transparent 52%),
+    radial-gradient(900px 700px at 50% 120%, #0d1b2e 0%, transparent 55%),
+    var(--bg0);
+  color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  min-height:100vh;
+  padding:14px;
+  line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{margin:0}
+button{font-family:inherit}
+.app{max-width:1440px;margin:0 auto}
+
+/* =====================================================================
+   HEADER + TOOLBAR
+   ===================================================================== */
+.topbar{
+  display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
+  padding:14px 20px;margin-bottom:13px;
+  background:linear-gradient(160deg,rgba(29,41,75,.85),rgba(11,17,31,.9));
+  border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:0 14px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.brand{display:flex;align-items:center;gap:13px}
+.logo{
+  font-size:32px;width:56px;height:56px;display:grid;place-items:center;
+  background:radial-gradient(circle at 30% 25%,#44338a,#1a2140);
+  border:1px solid var(--border2);border-radius:16px;
+  box-shadow:0 0 24px rgba(139,92,246,.4), inset 0 0 18px rgba(0,0,0,.5);
+  animation:float 3.6s ease-in-out infinite;
+}
+.brand h1{font-size:22px;letter-spacing:.5px;font-weight:800}
+.brand p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.stats{display:flex;flex-wrap:wrap;gap:9px}
+.stat{
+  background:rgba(7,11,22,.8);border:1px solid var(--border);border-radius:13px;
+  padding:8px 13px;min-width:80px;text-align:center;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+.stat .k{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.stat .v{display:block;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat.good .v{color:var(--good)}
+.stat.bad .v{color:var(--bad)}
+.stat.gold .v{color:var(--gold)}
+.stat.warn .v{color:var(--warn)}
+
+.toolbar{
+  display:flex;flex-wrap:wrap;gap:9px;align-items:center;
+  padding:11px 16px;margin-bottom:13px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:0 12px 34px rgba(0,0,0,.35);
+}
+.btn{
+  background:linear-gradient(180deg,#1f2c4c,#141d33);
+  color:var(--text);border:1px solid var(--border2);border-radius:12px;
+  padding:9px 14px;font-size:13px;cursor:pointer;transition:.16s;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+}
+.btn:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.45), 0 0 16px rgba(139,92,246,.25)}
+.btn:active:not(:disabled){transform:translateY(0)}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#7b58e8,#552fb8);border-color:#9d7cf8}
+.btn.accent{background:linear-gradient(180deg,#1296b4,#0b6d85);border-color:#3fd8ee}
+.seg{display:inline-flex;border:1px solid var(--border2);border-radius:12px;overflow:hidden;background:#0a1020}
+.seg-btn{background:transparent;border:0;color:var(--muted);padding:9px 14px;font-size:13px;cursor:pointer;transition:.15s}
+.seg-btn.active{background:linear-gradient(180deg,#3a4c86,#242f5c);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.seg-btn:hover{color:#fff}
+.slider{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted)}
+.slider input[type=range]{width:120px;accent-color:var(--accent)}
+.slider b{color:var(--text);font-variant-numeric:tabular-nums;min-width:52px;display:inline-block}
+.switch{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
+.switch input{accent-color:var(--accent2);width:16px;height:16px}
+.spacer{flex:1 1 auto}
+
+/* =====================================================================
+   LAYOUT
+   ===================================================================== */
+.layout{display:grid;grid-template-columns:minmax(480px,1.14fr) minmax(300px,.86fr);gap:15px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px}
+/* the game zone never scrolls away while the mind panel scrolls */
+.game-zone{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:12px;padding-right:4px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
+.game-zone::-webkit-scrollbar{width:5px}
+.game-zone::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+.panel{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 17px;box-shadow:0 16px 40px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.panel h2{
+  font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+  margin:0 0 11px;display:flex;align-items:center;gap:9px;font-weight:700;
+}
+.panel h2 .tag{margin-left:auto;font-size:10px;letter-spacing:.06em;color:var(--accent2);
+  background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.3);border-radius:20px;padding:3px 10px;text-transform:none;font-weight:600}
+
+/* map + controls sit side by side so both are always in view */
+.board-panel{padding:13px;flex:0 0 auto}
+.board-controls{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:13px;align-items:center}
+.board-col{min-width:0}
+.controls-col{display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0}
+/* bottom legend/how-to panel */
+.bottom-panel{margin-top:15px}
+.legend-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.legend-row .legend{flex:1 1 480px}
+.howto summary{margin:10px 0 0}
+
+/* =====================================================================
+   BOARD
+   ===================================================================== */
+.board{
+  position:relative;width:100%;max-width:450px;margin:0 auto;aspect-ratio:1/1;
+  background:
+    radial-gradient(circle at 50% 36%,rgba(46,60,110,.32),rgba(5,8,16,.66));
+  border:1px solid var(--border2);border-radius:18px;padding:var(--gap);
+  box-shadow:0 20px 54px rgba(0,0,0,.5), inset 0 0 60px rgba(0,0,0,.5);
+}
+.cells{display:grid;grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:var(--gap);height:100%;width:100%}
+.cell{
+  position:relative;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(165deg,#1a2540,#0d1426);
+  border:1px solid #22304e;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), inset 0 -12px 22px rgba(0,0,0,.35);
+  transition:background .25s,border-color .25s,box-shadow .25s;
+}
+.cell.unknown{background:repeating-linear-gradient(45deg,#0a0f1d,#0a0f1d 7px,#0b1120 7px,#0b1120 14px);border-color:#171f37}
+.cell.visited{background:linear-gradient(165deg,#1f2c4e,#101a30);border-color:#2c3e66}
+.cell.current{
+  border-color:var(--accent);
+  background:linear-gradient(165deg,#263161,#141d38);
+  box-shadow:0 0 0 2px rgba(139,92,246,.55), 0 0 28px rgba(139,92,246,.38), inset 0 1px 0 rgba(255,255,255,.09);
+}
+.cell .terrain{font-size:calc(var(--cell-px)*.46);line-height:1;filter:drop-shadow(0 4px 7px rgba(0,0,0,.65))}
+.cell.unknown .terrain{color:#2b3a58;font-size:calc(var(--cell-px)*.3)}
+.cell.start-square::after{
+  content:"START";position:absolute;top:4px;left:0;right:0;text-align:center;
+  font-size:8.5px;letter-spacing:.22em;color:#5eead4;font-weight:700;opacity:.95;
+  text-shadow:0 0 8px rgba(94,234,212,.6);
+}
+.cell .percepts{
+  position:absolute;left:4px;bottom:3px;font-size:calc(var(--cell-px)*.2);
+  letter-spacing:-1.5px;opacity:.95;pointer-events:none;line-height:1;
+}
+.cell.flash{animation:cellFlash .6s ease}
+@keyframes cellFlash{0%{box-shadow:0 0 0 0 rgba(250,204,21,.9)}100%{box-shadow:0 0 0 18px rgba(250,204,21,0)}}
+
+/* agent overlay */
+.agent{
+  position:absolute;z-index:6;display:grid;place-items:center;pointer-events:none;
+  transition:left .19s cubic-bezier(.4,0,.2,1),top .19s cubic-bezier(.4,0,.2,1);
+  will-change:left,top;
+}
+.agent.instant{transition:none}
+.agent .body{font-size:calc(var(--cell-px)*.46);line-height:1;filter:drop-shadow(0 5px 9px rgba(0,0,0,.75));animation:float 3.2s ease-in-out infinite}
+.agent .dir{
+  position:absolute;font-size:calc(var(--cell-px)*.2);color:var(--accent2);
+  transition:transform .22s ease;text-shadow:0 0 9px rgba(34,211,238,.9);font-weight:900;
+}
+/* the monster appears next to the agent when the stench is sensed */
+.agent .agent-monster{
+  position:absolute;top:-2px;right:-2px;font-size:calc(var(--cell-px)*.26);line-height:1;
+  filter:drop-shadow(0 0 8px rgba(251,113,133,.95)) drop-shadow(0 2px 3px rgba(0,0,0,.7));
+  animation:float 1.5s ease-in-out infinite;pointer-events:none;
+}
+.agent .agent-monster:empty{display:none}
+.flying-arrow{
+  position:absolute;z-index:8;font-size:calc(var(--cell-px)*.36);pointer-events:none;
+  transition:left .34s linear,top .34s linear,opacity .3s ease;
+}
+.flying-arrow.hit{animation:hitFlash .4s ease}
+@keyframes hitFlash{0%{transform:scale(1.6);filter:brightness(2)}100%{transform:scale(1)}}
+
+/* overlay screens */
+.screen{
+  position:absolute;inset:0;z-index:20;border-radius:18px;display:grid;place-items:center;overflow:hidden;
+  background:rgba(4,7,15,.9);backdrop-filter:blur(6px);text-align:center;padding:22px;
+  animation:fadeIn .45s ease;
+}
+.screen h3{font-size:27px;margin-bottom:7px;font-weight:800}
+.screen p{color:var(--muted);margin:4px 0 12px;font-size:14px}
+.screen .big{font-size:58px;display:block;margin-bottom:8px}
+.screen.win .big{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.screen.lose .big{animation:shake .5s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px) rotate(-3deg)}40%{transform:translateX(8px) rotate(3deg)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.confetti{position:absolute;width:9px;height:14px;border-radius:2px;top:-20px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(640px) rotate(720deg);opacity:.1}}
+
+/* =====================================================================
+   CONTROLS (safety-aware direction pad)
+   ===================================================================== */
+.padlabel{margin:0;font-size:10px;font-weight:800;letter-spacing:.17em;text-transform:uppercase;color:var(--accent2)}
+.radar{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:5px;justify-content:center}
+.radar-cell{
+  display:grid;place-items:center;border-radius:11px;font-size:19px;
+  background:#0a1020;border:1px solid var(--border);line-height:1;
+  transition:border-color .2s, background .2s;
+}
+.radar-cell.center{background:radial-gradient(circle at 50% 40%,#28355f,#121a30);border-color:var(--accent);font-size:20px}
+.radar-cell.ok{border-color:rgba(52,211,153,.6);background:rgba(52,211,153,.14)}
+.radar-cell.warn{border-color:rgba(251,191,36,.6);background:rgba(251,191,36,.12)}
+.radar-cell.bad{border-color:rgba(251,113,133,.65);background:rgba(251,113,133,.15)}
+.radar-cell.mute{border-color:var(--border);background:#0a1020;color:#3c4d72;font-size:14px}
+.radar-cell.wall{border-color:#293652;background:#0c1224;color:#2e3d5e;font-size:13px}
+.radar-cell[data-r="0"]{grid-area:1/2}
+.radar-cell[data-r="3"]{grid-area:2/1}
+.radar-cell[data-r="2"]{grid-area:3/2}
+.radar-cell[data-r="1"]{grid-area:2/3}
+.radar-cell.center{grid-area:2/2;position:relative}
+.radar-clue{
+  position:absolute;top:-9px;right:-9px;display:flex;align-items:center;gap:1px;
+  font-size:11px;line-height:1;white-space:nowrap;
+  background:#0b1120;border:1px solid var(--border2);border-radius:10px;padding:2.5px 5px;
+  box-shadow:0 0 12px rgba(0,0,0,.7);
+  animation:cluePulse 1.4s ease-in-out infinite;
+}
+.radar-clue:empty{display:none}
+.radar-cell.center.danger{
+  border-color:rgba(251,113,133,.85);
+  box-shadow:0 0 0 2px rgba(251,113,133,.45), 0 0 20px rgba(251,113,133,.55);
+  animation:cluePulse 1.1s ease-in-out infinite;
+}
+.radar-cell.center.breeze{
+  border-color:rgba(251,191,36,.75);
+  box-shadow:0 0 0 2px rgba(251,191,36,.35), 0 0 18px rgba(251,191,36,.35);
+}
+@keyframes cluePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;
+  background:#0a1020;border:1px solid var(--border);color:var(--muted);
+  border-radius:20px;padding:4.5px 10px;line-height:1.2;
+}
+.chip.on{border-color:rgba(34,211,238,.5);color:#bef1ff;background:rgba(34,211,238,.1)}
+.chip.bad{border-color:rgba(251,113,133,.6);color:#ffd4da;background:rgba(251,113,133,.12)}
+.chip.warn{border-color:rgba(251,191,36,.55);color:#ffe9b0;background:rgba(251,191,36,.1)}
+.chip.good{border-color:rgba(52,211,153,.55);color:#c9f7e4;background:rgba(52,211,153,.1)}
+.dpad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:6px;justify-content:center}
+.dpad .btn{padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:15px}
+.dpad .btn .arrow{font-size:19px;line-height:1.1}
+.dpad .btn .badge{font-size:9px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;line-height:1.1}
+.dpad .btn .badge.ok{color:var(--good)} .dpad .btn .badge.warn{color:var(--warn)}
+.dpad .btn .badge.bad{color:var(--bad)} .dpad .btn .badge.mute{color:#55688a}
+.dpad .btn.ok{border-color:rgba(52,211,153,.55)} .dpad .btn.warn{border-color:rgba(251,191,36,.55)}
+.dpad .btn.bad{border-color:rgba(251,113,133,.65)}
+.dpad .up{grid-area:1/2} .dpad .left{grid-area:2/1} .dpad .mid{grid-area:2/2}
+.dpad .right{grid-area:2/3} .dpad .down{grid-area:3/2}
+.dpad .mid .arrow{font-size:15px}
+.dpad .btn:hover:not(:disabled){transform:translateY(-2px) scale(1.05)}
+.dpad .btn:disabled{opacity:.35}
+.extra-actions{display:flex;flex-direction:column;gap:7px;min-width:158px;width:100%;max-width:210px}
+.extra-actions .btn{padding:9px 12px;display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted)}
+.extra-actions .btn .ic{font-size:18px}
+.extra-actions .btn:hover:not(:disabled){color:var(--text)}
+.extra-actions .row{display:flex;gap:8px}
+.extra-actions .row .btn{flex:1;justify-content:center;font-size:17px;padding:7px}
+.hint{font-size:11.5px;color:var(--muted);margin:0;text-align:center;line-height:1.9}
+.hint b{color:var(--text)}
+.hint kbd{background:#1a2338;border:1px solid var(--border2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:10px;color:var(--text);margin:0 1px}
+
+/* legend / how to play */
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:7px;font-size:12px;color:var(--muted)}
+.legend div{display:flex;align-items:center;gap:7px}
+.legend span.ic{font-size:17px;width:22px;text-align:center}
+details summary{cursor:pointer;font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);font-weight:700}
+details p,details li{font-size:13px;color:#c9d6ef}
+details ul{margin:9px 0 0;padding-left:18px}
+details li{margin-bottom:6px}
+
+/* =====================================================================
+   MIND PANEL
+   ===================================================================== */
+.percept-row{display:flex;gap:8px;flex-wrap:wrap}
+.percept{
+  flex:1 1 96px;border:1px solid var(--border);border-radius:12px;padding:9px 11px;
+  background:rgba(9,14,26,.6);display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);
+}
+.percept.on{border-color:var(--accent2);color:var(--text);background:rgba(34,211,238,.1);box-shadow:0 0 16px rgba(34,211,238,.14)}
+.percept .ic{font-size:20px}
+.belief{display:grid;gap:4px;justify-content:center;margin:0 auto;max-width:320px}
+.belief .bcell{
+  aspect-ratio:1;display:grid;place-items:center;border-radius:9px;font-size:16px;
+  border:1px solid var(--border);background:#0b1120;color:#3b4a68;
+}
+.belief .bcell.safe{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.45);color:var(--good)}
+.belief .bcell.pit{background:rgba(251,113,133,.13);border-color:rgba(251,113,133,.5);color:var(--bad)}
+.belief .bcell.suspit{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.45);color:var(--warn)}
+.belief .bcell.suswump{background:rgba(217,70,239,.13);border-color:rgba(217,70,239,.45);color:#e879f9}
+.belief .bcell.wump{background:rgba(251,113,133,.2);border-color:var(--bad);color:var(--bad)}
+.belief .bcell.gold{background:rgba(250,204,21,.15);border-color:rgba(250,204,21,.55);color:var(--gold)}
+.belief .bcell.here{outline:2px solid var(--accent);outline-offset:-2px}
+.mini-legend{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px;font-size:11px;color:var(--muted)}
+.mini-legend b{font-weight:600}
+.lists{display:grid;gap:7px}
+.listrow{display:flex;gap:9px;align-items:flex-start;font-size:12px}
+.listrow .lab{flex:0 0 108px;color:var(--muted)}
+.listrow .val{flex:1;color:#cfdcf2;font-variant-numeric:tabular-nums;word-break:break-word}
+.listrow .val .ok{color:var(--good)} .listrow .val .no{color:var(--bad)} .listrow .val .wn{color:var(--warn)}
+.kb-facts{
+  max-height:150px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:11px;
+  background:#070c17;border:1px solid var(--border);border-radius:12px;padding:9px 10px;margin-top:10px;
+}
+.kb-facts div{padding:1.5px 0;color:#a9bcd8}
+.kb-facts div.neg{color:#f0a5a5}
+.kb-facts div.pos{color:#8ee7c0}
+.rules{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#7e91b0;margin-top:9px;line-height:1.65}
+.rules b{color:var(--accent2);font-weight:600}
+.reason{
+  background:linear-gradient(180deg,rgba(139,92,246,.13),rgba(139,92,246,.03));
+  border:1px solid rgba(139,92,246,.38);border-left:3px solid var(--accent);
+  border-radius:12px;padding:11px 13px;font-size:12.5px;color:#e3ebff;min-height:54px;line-height:1.6;
+}
+.plan{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.plan .step{
+  font-size:11px;background:#121c31;border:1px solid var(--border2);border-radius:9px;padding:4px 9px;color:#b9c8e2;
+}
+.plan .step:first-child{border-color:var(--accent);color:#fff;background:rgba(139,92,246,.22)}
+.plan .empty{font-size:12px;color:var(--muted)}
+
+/* history */
+.history{max-height:320px;overflow:auto;font-size:12px;display:flex;flex-direction:column;gap:5px}
+.hentry{
+  display:flex;gap:8px;align-items:baseline;padding:5px 9px;border-radius:9px;
+  background:rgba(9,14,26,.6);border:1px solid var(--border);
+}
+.hentry .n{color:#55688a;font-variant-numeric:tabular-nums;min-width:34px;font-size:10.5px}
+.hentry .a{color:#d7e3f7;font-weight:700;min-width:92px}
+.hentry .d{flex:1;color:var(--muted);font-size:11.5px}
+.hentry .p{font-size:12px;white-space:nowrap}
+.hentry .s{font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted);min-width:44px;text-align:right}
+.hentry.warn{border-color:rgba(251,191,36,.45)}
+.hentry.bad{border-color:rgba(251,113,133,.5)}
+.hentry.good{border-color:rgba(52,211,153,.45)}
+
+@media (max-width:1120px){
+  .layout{grid-template-columns:1fr}
+  .game-zone{position:static;max-height:none}
+  .board-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .controls-col{max-width:460px;margin:0 auto;width:100%}
+}
+@media (max-width:680px){
+  .board-controls{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  body{padding:10px}
+  .stat{min-width:66px;padding:6px 9px}
+  .stat .v{font-size:16px}
+  .dpad{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px)}
+  .radar{grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= HEADER ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🧙</div>
+      <div>
+        <h1>Wumpus World</h1>
+        <p>Knowledge-based agent · propositional-logic inference · A* planning</p>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="k">Status</span><span class="v" id="statStatus">Playing</span></div>
+      <div class="stat gold"><span class="k">Score</span><span class="v" id="statScore">0</span></div>
+      <div class="stat"><span class="k">Actions</span><span class="v" id="statActions">0</span></div>
+      <div class="stat warn"><span class="k">Arrows</span><span class="v" id="statArrow">1</span></div>
+      <div class="stat bad"><span class="k">Monster</span><span class="v" id="statMonster">👹</span></div>
+      <div class="stat good"><span class="k">Gold</span><span class="v" id="statGold">—</span></div>
+    </div>
+  </header>
+
+  <!-- ================= TOOLBAR ================= -->
+  <div class="toolbar">
+    <button class="btn primary" id="btnNew">🎲 New Game</button>
+    <button class="btn" id="btnRestart">♻️ Restart Same World</button>
+    <div class="seg" id="modeSeg">
+      <button class="seg-btn active" data-mode="manual">🕹 Manual</button>
+      <button class="seg-btn" data-mode="ai">🤖 AI</button>
+    </div>
+    <div class="seg" id="sizeSeg">
+      <button class="seg-btn active" data-size="4">4×4</button>
+      <button class="seg-btn" data-size="5">5×5</button>
+      <button class="seg-btn" data-size="6">6×6</button>
+    </div>
+    <button class="btn accent" id="btnStep">⏭ Step</button>
+    <button class="btn" id="btnAuto">▶ Auto-play</button>
+    <button class="btn" id="btnUndo" title="Undo the last action (Ctrl+Z)">↶ Undo</button>
+    <button class="btn" id="btnRedo" title="Redo an undone action (Ctrl+Y)">↷ Redo</button>
+    <label class="slider">Speed <input type="range" id="speed" min="1" max="10" value="6"><b id="speedVal">340ms</b></label>
+    <label class="switch"><input type="checkbox" id="retry" checked> ♻️ Retry on death</label>
+    <label class="switch"><input type="checkbox" id="reveal"> 👁 Reveal world</label>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- ================= MAIN ================= -->
+  <main class="layout">
+    <!-- ---------- LEFT COLUMN : MAP + CONTROLS TOGETHER (always visible) ---------- -->
+    <div class="col game-zone">
+      <section class="panel board-panel">
+        <div class="board-controls">
+          <!-- cavern map -->
+          <div class="board-col">
+            <h2>Cavern Map <span class="tag" id="boardTag">4×4 · fog of war</span></h2>
+            <div class="board" id="board">
+              <div class="cells" id="cells"></div>
+              <div class="agent" id="agent"><span class="body">🧙</span><span class="agent-monster" id="agentMonster"></span><span class="dir" id="agentDir">▶</span></div>
+            </div>
+          </div>
+
+          <!-- safety-aware control pad -->
+          <div class="controls-col">
+            <h2>Controls <span class="tag" id="modeTag">Manual</span></h2>
+
+            <!-- breeze / stench / monster safety radar -->
+            <div class="radar" id="radar">
+              <span class="radar-cell" data-r="0" title="North">?</span>
+              <span class="radar-cell" data-r="3" title="West">?</span>
+              <span class="radar-cell center" id="radarCenter" title="You">🧙<span class="radar-clue" id="radarCenterClue"></span></span>
+              <span class="radar-cell" data-r="1" title="East">?</span>
+              <span class="radar-cell" data-r="2" title="South">?</span>
+            </div>
+            <div class="chips" id="dangerChips"></div>
+
+            <!-- direction pad -->
+            <p class="padlabel">🧭 Choose a direction</p>
+            <div class="dpad">
+              <button class="btn dp up"    data-dir="0" title="Move north"><span class="arrow">⬆️</span><span class="badge" data-badge="0">?</span></button>
+              <button class="btn dp left"  data-dir="3" title="Move west"><span class="arrow">⬅️</span><span class="badge" data-badge="3">?</span></button>
+              <button class="btn dp mid"   data-act="forward" title="Step forward"><span class="arrow">🧙</span><span class="badge" data-badge="fwd">?</span></button>
+              <button class="btn dp right" data-dir="1" title="Move east"><span class="arrow">➡️</span><span class="badge" data-badge="1">?</span></button>
+              <button class="btn dp down"  data-dir="2" title="Move south"><span class="arrow">⬇️</span><span class="badge" data-badge="2">?</span></button>
+            </div>
+
+            <p class="padlabel">⚙ Actions</p>
+            <div class="extra-actions">
+              <div class="row">
+                <button class="btn" data-act="left" title="Turn left">↺</button>
+                <button class="btn" data-act="right" title="Turn right">↻</button>
+              </div>
+              <button class="btn" data-act="grab"><span class="ic">🤏</span>Grab</button>
+              <button class="btn" data-act="shoot"><span class="ic">🏹</span>Shoot</button>
+              <button class="btn" data-act="climb"><span class="ic">🪜</span>Climb out</button>
+            </div>
+
+            <p class="hint" id="modeHint">
+              <b>Manual</b> — pick a direction and the agent turns and steps that way.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ---------- RIGHT COLUMN : AGENT'S MIND ---------- -->
+    <div class="col">
+      <section class="panel">
+        <h2>Current Percepts <span class="tag" id="posTag">(1,1)</span></h2>
+        <div class="percept-row" id="perceptRow"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Belief State <span class="tag" id="beliefTag">KB</span></h2>
+        <div class="belief" id="beliefGrid"></div>
+        <div class="mini-legend">
+          <span><b style="color:var(--good)">✔</b> safe</span>
+          <span><b style="color:var(--warn)">▲</b> suspected pit</span>
+          <span><b style="color:#e879f9">👹</b> suspected Wumpus</span>
+          <span><b style="color:var(--bad)">🕳</b> confirmed pit</span>
+          <span><b>?</b> unknown</span>
+        </div>
+        <div class="lists" id="beliefLists" style="margin-top:11px"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Knowledge Base <span class="tag" id="factTag">0 facts</span></h2>
+        <div class="kb-facts" id="kbFacts"></div>
+        <div class="rules" id="kbRules"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Plan &amp; Reasoning</h2>
+        <div class="reason" id="reasonText">Ready. The agent starts at (1,1) facing east with one arrow.</div>
+        <div class="plan" id="planList"></div>
+      </section>
+
+      <section class="panel">
+        <h2>History <span class="tag" id="histTag">0</span></h2>
+        <div class="history" id="historyList"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= LEGEND + HOW TO PLAY (below the fold) ================= -->
+  <section class="panel bottom-panel">
+    <div class="legend-row">
+      <h2 style="margin-bottom:0">Legend</h2>
+      <div class="legend">
+        <div><span class="ic">🧙</span>Agent</div>
+        <div><span class="ic">👹</span>Wumpus</div>
+        <div><span class="ic">💀</span>Wumpus (killed)</div>
+        <div><span class="ic">🕳️</span>Pit</div>
+        <div><span class="ic">💰</span>Gold</div>
+        <div><span class="ic">💨</span>Breeze (pit nearby)</div>
+        <div><span class="ic">🦨</span>Stench (Wumpus nearby)</div>
+        <div><span class="ic">✨</span>Glitter (gold here)</div>
+        <div><span class="ic">💥</span>Bump (wall)</div>
+        <div><span class="ic">😱</span>Scream (Wumpus killed)</div>
+      </div>
+    </div>
+    <details class="howto">
+      <summary>How to play</summary>
+      <ul>
+        <li><b>Goal:</b> grab the gold 💰 and climb out from the start square (top-left, marked START). Reaching the start square with the gold shows the WIN screen automatically.</li>
+        <li><b>Hazards:</b> one Wumpus 👹 (kills on contact) and pits 🕳️ (every non-start square has a 20% chance of being one).</li>
+        <li><b>Percepts:</b> 💨 Breeze = a pit is adjacent · 🦨 Stench = the Wumpus is adjacent · ✨ Glitter = gold in this square · 💥 Bump = you hit a wall · 😱 Scream = your arrow hit the Wumpus.</li>
+        <li><b>Actions:</b> Forward, Turn Left, Turn Right, Grab, Shoot (the arrow flies straight until it hits a wall or the Wumpus), Climb (only from the start square).</li>
+        <li><b>Scoring:</b> <b>+1000</b> escape with the gold, <b>−1000</b> death, <b>−1</b> per action, <b>−10</b> per arrow fired. You start with exactly one arrow.</li>
+        <li><b>Manual mode:</b> you only choose a direction — the agent turns to face it and steps that way. 🤏 Grab, 🏹 Shoot and 🪜 Climb stay separate actions.</li>
+        <li><b>Take over any time:</b> even while the AI is playing, pick any direction (dpad or arrow keys) and the agent turns and steps that way — only that step is taken over; the AI resumes right after.</li>
+        <li><b>Safety radar:</b> the Controls panel shows the 3×3 area around you as live clues — 🟢 safe, 💨 breeze (a pit may be that way), 👹 monster (the monster may be that way — stench shows on the agent), 🕳 confirmed pit, 🧱 wall. The monster appears on your map whenever the stench is sensed, so you can pick directions that are safe.</li>
+        <li><b>Logic:</b> the Wumpus's arrow flight is visible, so a scream also reveals <i>where</i> it died.</li>
+        <li><b>Fog of war:</b> unexplored squares are hidden in Manual mode — tick <i>Reveal world</i> to cheat.</li>
+      </ul>
+    </details>
+  </section>
+</div>
+
+<script>
+/* =====================================================================
+   WUMPUS WORLD — complete single-file implementation
+   ---------------------------------------------------------------------
+   Sections:
+     1. Configuration & constants
+     2. Utilities
+     3. World generation (always solvable)
+     4. Percept generation
+     5. Knowledge base / propositional-logic inference engine
+     6. Planner (Dijkstra / A* over safe cells)
+     7. Knowledge-based AI agent (policy)
+     8. Game engine (actions, scoring, death / win)
+     9. UI rendering
+    10. Game loop, input & bootstrap
+   ===================================================================== */
+(function () {
+'use strict';
+
+/* =====================================================================
+   1. CONFIGURATION & CONSTANTS
+   ===================================================================== */
+const CONFIG = {
+  PIT_PROB:      0.2,   // 20% chance of a pit on every non-start square
+  ACTION_COST:  -1,     // per action
+  ARROW_COST:   -10,    // per arrow fired
+  GOLD_BONUS:   1000,   // escaping with the gold
+  DEATH_PENALTY:-1000,  // dying (pit or Wumpus)
+  START_ARROWS: 1,
+  MAX_ATTEMPTS: 12000   // world regeneration attempts
+};
+
+/* Planning costs. Death is catastrophic (-1000), so risky squares are
+   weighted heavily compared with the 1 point of a normal step.            */
+const RISK = {
+  SAFE:        1,    // provably free of pits and of the Wumpus
+  UNKNOWN:    22,    // no information at all (20% prior chance of a pit)
+  PIT:        40,    // suspected pit (a breeze was sensed nearby)
+  WUMPUS:     55,    // suspected Wumpus (a stench was sensed nearby)
+  WUMPUS_LIVE:200,   // the Wumpus is confirmed here but can still be shot
+  TEST_BONUS: 12     // reward for squares that can rule out a suspicion
+};
+
+/* Directions: 0=N, 1=E, 2=S, 3=W */
+const DIRS = [
+  { name:'north', dr:-1, dc: 0, arrow:'▲' },
+  { name:'east',  dr: 0, dc: 1, arrow:'▶' },
+  { name:'south', dr: 1, dc: 0, arrow:'▼' },
+  { name:'west',  dr: 0, dc:-1, arrow:'◀' }
+];
+const START = { r:0, c:0, dir:1 };                 // square (1,1), facing east
+const ACTION_LABEL = { forward:'Forward', left:'Turn left', right:'Turn right',
+                       grab:'Grab', shoot:'Shoot', climb:'Climb' };
+const SPEEDS = [800,700,600,500,420,340,280,220,170,120];  // ms per AI step
+
+/* =====================================================================
+   2. UTILITIES
+   ===================================================================== */
+const $  = id => document.getElementById(id);
+const kk = (r, c) => r + ',' + c;                  // cell key
+const rnd = n => Math.floor(Math.random() * n);
+const pick = arr => arr[rnd(arr.length)];
+
+function neighborsOf(r, c, size) {
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const nr = r + DIRS[i].dr, nc = c + DIRS[i].dc;
+    if (nr >= 0 && nr < size && nc >= 0 && nc < size) out.push({ r:nr, c:nc });
+  }
+  return out;
+}
+function dirBetween(r1, c1, r2, c2) {               // direction index from a→b (adjacent)
+  for (let i = 0; i < 4; i++)
+    if (r1 + DIRS[i].dr === r2 && c1 + DIRS[i].dc === c2) return i;
+  return -1;
+}
+
+/* =====================================================================
+   3. WORLD GENERATION  (always solvable)
+   ===================================================================== */
+class World {
+  constructor(size) {
+    this.size  = size;
+    this.pits  = new Set();      // "r,c"
+    this.wumpus= { r:0, c:0 };
+    this.gold  = { r:0, c:0 };
+    this.start = { r:START.r, c:START.c };
+    this.wumpusAlive = true;
+    this.goldAlive   = true;
+  }
+  clone() {
+    const w = new World(this.size);
+    w.pits = new Set(this.pits);
+    w.wumpus = { r:this.wumpus.r, c:this.wumpus.c };
+    w.gold   = { r:this.gold.r,   c:this.gold.c   };
+    w.wumpusAlive = this.wumpusAlive;
+    w.goldAlive   = this.goldAlive;
+    return w;
+  }
+  isPit(r, c) { return this.pits.has(kk(r, c)); }
+  isWumpus(r, c) { return this.wumpusAlive && this.wumpus.r === r && this.wumpus.c === c; }
+  isGold(r, c) { return this.goldAlive && this.gold.r === r && this.gold.c === c; }
+}
+
+/* Can the gold be reached from the start WITHOUT crossing a pit or the Wumpus? */
+function isSolvable(world) {
+  const size = world.size;
+  const seen = new Set([kk(world.start.r, world.start.c)]);
+  const queue = [{ r:world.start.r, c:world.start.c }];
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur.r === world.gold.r && cur.c === world.gold.c) return true;
+    for (const n of neighborsOf(cur.r, cur.c, size)) {
+      const k = kk(n.r, n.c);
+      if (seen.has(k)) continue;
+      if (world.isPit(n.r, n.c)) continue;            // lethal
+      if (world.isWumpus(n.r, n.c)) continue;         // lethal
+      seen.add(k); queue.push(n);
+    }
+  }
+  return false;
+}
+
+/* Generate a random world; retry until the cave is fair (provably safe). */
+function randomWorld(size) {
+  const w = new World(size);
+
+  /* Non-start squares: every one has a 20% chance of being a pit. */
+  const free = [];
+  for (let r = 0; r < size; r++)
+    for (let c = 0; c < size; c++)
+      if (!(r === START.r && c === START.c)) free.push({ r, c });
+
+  /* Place the pits first… */
+  for (const cell of free) {
+    if (Math.random() < CONFIG.PIT_PROB) w.pits.add(kk(cell.r, cell.c));
+  }
+
+  /* …then the monster — always present, always on a pit-free square — */
+  const monsterSpots = free.filter(p => !w.pits.has(kk(p.r, p.c)));
+  if (!monsterSpots.length) return null;
+  w.wumpus = pick(monsterSpots);
+
+  /* …and finally the gold — never on a pit or the monster. */
+  const spots = free.filter(p => !w.isPit(p.r, p.c) &&
+                                !(p.r === w.wumpus.r && p.c === w.wumpus.c));
+  if (!spots.length) return null;
+  w.gold = pick(spots);
+  return w;
+}
+
+/* Squares that are neither a pit nor adjacent to a pit: walking through them
+   cannot produce a breeze — they are provably safe.                        */
+function shadowFreeSet(world) {
+  const size = world.size, out = new Set();
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+    if (world.isPit(r, c)) continue;
+    if (neighborsOf(r, c, size).some(n => world.isPit(n.r, n.c))) continue;
+    out.add(kk(r, c));
+  }
+  return out;
+}
+
+/* Connected component of shadow-free squares that contains the start. */
+function safeRegion(world) {
+  const sf = shadowFreeSet(world);
+  const startK = kk(world.start.r, world.start.c);
+  if (!sf.has(startK)) return [];
+  const region = [], seen = new Set([startK]), queue = [world.start];
+  while (queue.length) {
+    const cur = queue.shift();
+    region.push(cur);
+    for (const n of neighborsOf(cur.r, cur.c, world.size)) {
+      const k = kk(n.r, n.c);
+      if (seen.has(k) || !sf.has(k)) continue;
+      seen.add(k); queue.push(n);
+    }
+  }
+  return region;
+}
+
+/* A "fair" cave is one where the gold lies inside the provably safe region
+    of the start square.  The monster may sit next to the region (so a
+    stench is felt), but it can never sit INSIDE it (so the gold is always
+    reachable on provably-safe ground).                                       */
+function isFairWorld(world) {
+  const region = safeRegion(world);
+  if (region.length < Math.max(4, Math.ceil(world.size * 0.8))) return false;
+  const inRegion = (r, c) => region.some(p => p.r === r && p.c === c);
+  if (!inRegion(world.gold.r, world.gold.c)) return false;
+  /* the monster stays OUTSIDE the provably-safe region */
+  if (inRegion(world.wumpus.r, world.wumpus.c)) return false;
+  return isSolvable(world);
+}
+
+/* Generate a random world; retry until the cave is fair (and always
+   solvable).  Every game presents the monster AND at least one pit,
+   keeping the same 20% pit probability and the fairness guarantee.       */
+function generateWorld(size) {
+  for (let attempt = 0; attempt < CONFIG.MAX_ATTEMPTS; attempt++) {
+    const w = randomWorld(size);
+    if (w && w.pits.size >= 1 && isFairWorld(w)) return w;
+  }
+  for (let attempt = 0; attempt < CONFIG.MAX_ATTEMPTS; attempt++) {
+    const w = randomWorld(size);
+    if (w && w.pits.size >= 1 && isSolvable(w)) return w;   // solvable at least
+  }
+  return fallbackWorld(size);
+}
+
+/* Safe deterministic layout used if random generation keeps failing.
+   Guaranteed: monster present, at least one pit, gold reachable safely. */
+function fallbackWorld(size) {
+  const w = new World(size);
+  w.wumpus = { r:size - 1, c:size - 1 };
+  w.pits.add(kk(1, size - 1));   // pits at the top-right and bottom-left corners
+  w.pits.add(kk(size - 1, 1));
+  w.gold = { r:0, c:1 };
+  return w;
+}
+
+/* =====================================================================
+   4. PERCEPT GENERATION
+   ===================================================================== */
+function computePercepts(world, r, c) {
+  const nb = neighborsOf(r, c, world.size);
+  return {
+    breeze : nb.some(n => world.isPit(n.r, n.c)),
+    stench : nb.some(n => world.isWumpus(n.r, n.c)),
+    glitter: world.isGold(r, c)
+  };
+}
+
+/* =====================================================================
+   5. KNOWLEDGE BASE  (propositional logic + forward chaining)
+   ===================================================================== */
+class KnowledgeBase {
+  constructor(size) {
+    this.size  = size;
+    this.facts = new Set();
+    this.pitCandidates   = new Set();
+    this.wumpusCandidates= new Set();
+    this.derivations = [];
+  }
+  static key(p, r, c) { return p + '(' + (r + 1) + ',' + (c + 1) + ')'; }
+  has(p, r, c)     { return this.facts.has(KnowledgeBase.key(p, r, c)); }
+  hasNot(p, r, c)  { return this.facts.has('!' + KnowledgeBase.key(p, r, c)); }
+  tell(p, r, c) {
+    const k = KnowledgeBase.key(p, r, c);
+    if (this.facts.has(k)) return false;
+    this.facts.add(k); return true;
+  }
+  tellNot(p, r, c) {
+    const k = '!' + KnowledgeBase.key(p, r, c);
+    if (this.facts.has(k)) return false;
+    this.facts.add(k); return true;
+  }
+  retract(p, r, c) { return this.facts.delete(KnowledgeBase.key(p, r, c)); }
+  killWumpus(r, c) {
+    for (let i = 0; i < this.size; i++) for (let j = 0; j < this.size; j++) this.tellNot('Wumpus', i, j);
+    this.tell('WumpusDead', r, c);
+    this.wumpusCandidates.clear();
+  }
+  isSafe(r, c)        { return this.hasNot('Pit', r, c) && this.hasNot('Wumpus', r, c); }
+  possiblePit(r, c)   { return !this.has('Pit', r, c) && !this.hasNot('Pit', r, c); }
+  possibleWumpus(r, c){ return !this.has('Wumpus', r, c) && !this.hasNot('Wumpus', r, c); }
+  wumpusLocated() {
+    for (let r = 0; r < this.size; r++) for (let c = 0; c < this.size; c++)
+      if (this.has('Wumpus', r, c)) return true;
+    return false;
+  }
+  wumpusConfirmed() {
+    for (let r = 0; r < this.size; r++) for (let c = 0; c < this.size; c++)
+      if (this.has('Wumpus', r, c)) return { r, c };
+    return null;
+  }
+  wumpusDead() {
+    for (const f of this.facts) if (f.startsWith('WumpusDead(')) return true;
+    return false;
+  }
+  note(msg) { if (this.derivations.length < 60) this.derivations.push(msg); }
+
+  infer() {
+    const size = this.size;
+    let changed = true, guard = 0;
+    while (changed && guard++ < 60) {
+      changed = false;
+      this.pitCandidates = new Set();
+      this.wumpusCandidates = new Set();
+
+      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+        const nb = neighborsOf(r, c, size);
+
+        /* R1: Visited(x,y) → ¬Pit(x,y) ∧ ¬Wumpus(x,y) */
+        if (this.has('Visited', r, c)) {
+          changed |= this.tellNot('Pit', r, c);
+          changed |= this.tellNot('Wumpus', r, c);
+        }
+        /* R2: Glitter(x,y) → Gold(x,y) */
+        if (this.has('Glitter', r, c)) changed |= this.tell('Gold', r, c);
+        /* R3: Visited(x,y) ∧ ¬Glitter(x,y) → ¬Gold(x,y) */
+        if (this.has('Visited', r, c) && this.hasNot('Glitter', r, c))
+          changed |= this.tellNot('Gold', r, c);
+        /* R4: exactly one gold in the world */
+        if (this.has('Gold', r, c))
+          for (let r2 = 0; r2 < size; r2++) for (let c2 = 0; c2 < size; c2++)
+            if (r2 !== r || c2 !== c) changed |= this.tellNot('Gold', r2, c2);
+        /* R5: exactly one Wumpus in the world */
+        if (this.has('Wumpus', r, c))
+          for (let r2 = 0; r2 < size; r2++) for (let c2 = 0; c2 < size; c2++)
+            if (r2 !== r || c2 !== c) changed |= this.tellNot('Wumpus', r2, c2);
+
+        /* R6: ¬Breeze(x,y) → ¬Pit(z) for every adjacent z */
+        if (this.hasNot('Breeze', r, c))
+          for (const n of nb) changed |= this.tellNot('Pit', n.r, n.c);
+
+        /* R7: ¬Stench(x,y) → ¬Wumpus(z) for every adjacent z */
+        if (this.hasNot('Stench', r, c))
+          for (const n of nb) changed |= this.tellNot('Wumpus', n.r, n.c);
+
+        /* R8: Breeze(x,y) → ∃z∈N(x,y): Pit(z) */
+        if (this.has('Breeze', r, c)) {
+          const confirmed = nb.filter(n => this.has('Pit', n.r, n.c));
+          const unknown   = nb.filter(n => !this.has('Pit', n.r, n.c) && !this.hasNot('Pit', n.r, n.c));
+          if (confirmed.length) {
+            for (const u of unknown) {
+              const ch = this.tellNot('Pit', u.r, u.c);
+              changed |= ch;
+              if (ch) this.note('Breeze at ('+(r+1)+','+(c+1)+') explained by a known pit → ('+(u.r+1)+','+(u.c+1)+') is pit-free.');
+            }
+          } else if (unknown.length === 1) {
+            const ch = this.tell('Pit', unknown[0].r, unknown[0].c);
+            changed |= ch;
+            if (ch) this.note('Breeze at ('+(r+1)+','+(c+1)+') with a single remaining candidate → PIT confirmed at ('+(unknown[0].r+1)+','+(unknown[0].c+1)+').');
+          } else if (unknown.length > 1) {
+            for (const u of unknown) this.pitCandidates.add(kk(u.r, u.c));
+          }
+        }
+
+        /* R9: Stench(x,y) → ∃z∈N(x,y): Wumpus(z) */
+        if (this.has('Stench', r, c)) {
+          const confirmed = nb.filter(n => this.has('Wumpus', n.r, n.c));
+          const unknown   = nb.filter(n => !this.has('Wumpus', n.r, n.c) && !this.hasNot('Wumpus', n.r, n.c));
+          if (confirmed.length) {
+            for (const u of unknown) changed |= this.tellNot('Wumpus', u.r, u.c);
+          } else if (unknown.length === 1 && this.wumpusLocated()) {
+            changed |= this.tellNot('Wumpus', unknown[0].r, unknown[0].c);
+          } else if (unknown.length === 1) {
+            const ch = this.tell('Wumpus', unknown[0].r, unknown[0].c);
+            changed |= ch;
+            if (ch) this.note('Stench at ('+(r+1)+','+(c+1)+') with a single remaining candidate → WUMPUS confirmed at ('+(unknown[0].r+1)+','+(unknown[0].c+1)+').');
+          } else if (unknown.length > 1) {
+            for (const u of unknown) this.wumpusCandidates.add(kk(u.r, u.c));
+          }
+        }
+      }
+    }
+  }
+}
+
+/* =====================================================================
+   6. PLANNER  —  weighted Dijkstra over the believed grid
+   ===================================================================== */
+function entryCost(r, c, opts) {
+  const kb = state.kb;
+  /* In safe-only mode the agent may NEVER walk into an unknown or suspected
+     square — only fully provably-safe cells are traversable. This is what
+     guarantees the AI never walks into a pit. */
+  if (opts && opts.safeOnly) {
+    if (kb.has('Pit', r, c)) return Infinity;
+    if (kb.has('Wumpus', r, c)) return Infinity;
+    if (!kb.isSafe(r, c)) return Infinity;
+    return RISK.SAFE;
+  }
+  if (kb.has('Pit', r, c)) return Infinity;
+  if (kb.has('Wumpus', r, c)) {
+    if (opts && opts.wumpusCost !== undefined) return opts.wumpusCost;
+    return state.agent.arrow > 0 ? RISK.WUMPUS_LIVE : Infinity;
+  }
+  if (kb.isSafe(r, c)) return RISK.SAFE;
+  let cost = RISK.UNKNOWN;
+  if (kb.pitCandidates.has(kk(r, c)) && kb.possiblePit(r, c)) cost = Math.max(cost, RISK.PIT);
+  if (kb.wumpusCandidates.has(kk(r, c)) && kb.possibleWumpus(r, c)) cost = Math.max(cost, RISK.WUMPUS);
+  if (cost < RISK.PIT && neighborsOf(r, c, state.size)
+        .some(n => kb.pitCandidates.has(kk(n.r, n.c))))
+    cost = Math.max(RISK.SAFE, cost - RISK.TEST_BONUS);
+  return cost;
+}
+
+function dijkstra(start, costFn) {
+  const n = state.size, total = n * n;
+  const dist = new Array(total).fill(Infinity);
+  const prev = new Array(total).fill(-1);
+  const done = new Array(total).fill(false);
+  const s = start.r * n + start.c;
+  dist[s] = 0;
+  for (;;) {
+    let u = -1, best = Infinity;
+    for (let i = 0; i < total; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+    if (u === -1) break;
+    done[u] = true;
+    const ur = Math.floor(u / n), uc = u % n;
+    for (const nb of neighborsOf(ur, uc, n)) {
+      const c = costFn(nb.r, nb.c);
+      if (!isFinite(c)) continue;
+      const v = nb.r * n + nb.c;
+      if (dist[u] + c < dist[v]) { dist[v] = dist[u] + c; prev[v] = u; }
+    }
+  }
+  return { dist, prev };
+}
+
+function pathFrom(prev, target) {
+  const n = state.size, path = [];
+  let cur = target.r * n + target.c;
+  while (cur !== -1) {
+    path.push({ r: Math.floor(cur / n), c: cur % n });
+    cur = prev[cur];
+  }
+  path.reverse();
+  return path;
+}
+
+function planRoute(targets, opts) {
+  if (!targets || !targets.length) return null;
+  const n = state.size;
+  const { dist, prev } = dijkstra(state.agent, (r, c) => entryCost(r, c, opts));
+  let best = null, bestD = Infinity;
+  for (const t of targets) {
+    const idx = t.r * n + t.c;
+    if (dist[idx] < bestD) { bestD = dist[idx]; best = t; }
+  }
+  if (!best) return null;
+  return { path: pathFrom(prev, best), cost: bestD };
+}
+
+function pathToActions(path) {
+  const acts = [];
+  let r = state.agent.r, c = state.agent.c, dir = state.agent.dir;
+  for (let i = 1; i < path.length; i++) {
+    const need = dirBetween(r, c, path[i].r, path[i].c);
+    let guard = 0;
+    while (dir !== need && guard++ < 4) {
+      if ((dir + 1) % 4 === need) { acts.push('Turn right'); dir = (dir + 1) % 4; }
+      else { acts.push('Turn left'); dir = (dir + 3) % 4; }
+    }
+    acts.push('Forward');
+    r = path[i].r; c = path[i].c;
+  }
+  return acts;
+}
+
+/* =====================================================================
+   7. KNOWLEDGE-BASED AI AGENT
+   ===================================================================== */
+const AI = {
+  decide() {
+    const a = state.agent;
+
+    /* (1) The gold is under our feet → grab it. */
+    if (!a.hasGold && state.world.isGold(a.r, a.c)) {
+      return { type:'grab',
+        reason:'Glitter detected at ('+(a.r+1)+','+(a.c+1)+') → the gold is in this square. Grabbing it.' };
+    }
+
+    /* (2) Carrying the gold → head back to the start and climb out. */
+    if (a.hasGold) {
+      if (a.r === START.r && a.c === START.c) {
+        return { type:'climb',
+          reason:'Gold in hand and standing on the start square → climbing out of the cavern to win!' };
+      }
+      /* Return through known-safe cells only — the agent must never walk
+         into a cell that might hold a pit. */
+      const safeRoute = planRoute([START], { wumpusCost: Infinity, safeOnly: true });
+      if (safeRoute && safeRoute.path.length > 1)
+        return this.moveAlong(safeRoute, 'Returning to the start square with the gold');
+
+      const w = state.kb.wumpusConfirmed();
+      if (w && a.arrow > 0) {
+        const shot = this.planShoot(w);
+        if (shot) return shot;
+      }
+
+      /* No provably-safe way home and no safe shot — stop rather than gamble. */
+      return null;
+    }
+
+    /* (3) The Wumpus has been located and we still have an arrow → kill it. */
+    const w = state.kb.wumpusConfirmed();
+    if (w && a.arrow > 0 && this.directionTo(w) !== null) {
+      const shot = this.planShoot(w);
+      if (shot) return shot;
+    }
+
+    /* (4) Explore the cavern. */
+    return this.explore();
+  },
+
+  directionTo(target) {
+    const a = state.agent;
+    if (a.r === target.r) return target.c > a.c ? 1 : 3;
+    if (a.c === target.c) return target.r > a.r ? 2 : 0;
+    return null;
+  },
+
+  planShoot(w) {
+    const a = state.agent, kb = state.kb;
+    const dir = this.directionTo(w);
+    if (dir !== null) {
+      const acts = [];
+      if (a.dir !== dir)
+        acts.push({ type: (a.dir + 3) % 4 === dir ? 'left' : 'right' });
+      acts.push({ type:'shoot' });
+      acts[0].reason = 'The Wumpus is confirmed at ('+(w.r+1)+','+(w.c+1)+') and is in line of fire' +
+        (a.dir !== dir ? ' → turning to face it.' : ' → firing the arrow!');
+      acts[0].plan = acts.map(x => ACTION_LABEL[x.type]);
+      return acts[0];
+    }
+    const candidates = [];
+    for (let r = 0; r < state.size; r++) for (let c = 0; c < state.size; c++) {
+      if (r === w.r && c === w.c) continue;
+      if (kb.has('Pit', r, c)) continue;
+      if (r === w.r || c === w.c) candidates.push({ r, c });
+    }
+    const route = planRoute(candidates, { wumpusCost: Infinity, safeOnly: true });
+    if (!route || route.path.length < 2) return null;
+    const next = route.path[1];
+    const act = this.turnOrStep(next);
+    act.reason = 'The Wumpus is confirmed at ('+(w.r+1)+','+(w.c+1)+') but out of line of fire → ' +
+      'moving to ('+(next.r+1)+','+(next.c+1)+') to line up the shot.';
+    act.plan = pathToActions(route.path).slice(0, 8);
+    return act;
+  },
+
+  explore() {
+    const kb = state.kb, n = state.size;
+    const usable = (r, c) => !state.visited.has(kk(r, c)) &&
+                             !kb.has('Pit', r, c) && !kb.has('Wumpus', r, c);
+
+    /* Safe-only Dijkstra: only provably-safe cells are traversable — the agent
+       physically may not step into an unknown or suspected cell. The gold is
+       hidden in the safe region, so walk to the CLOSEST unvisited provably-safe
+       cell (the easiest way to the gold) — if the gold is right next to us,
+       we walk straight onto it. Keep the committed goal as long as it is
+       reachable and no much better cell appeared, to avoid dithering. */
+    const { dist, prev } = dijkstra(state.agent, (r, c) => entryCost(r, c, { safeOnly: true }));
+
+    const committed = state.exploreGoal;
+    let goal = null, bestScore = Infinity;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (!usable(r, c)) continue;
+      if (!kb.isSafe(r, c)) continue;
+      const d = dist[r * n + c];
+      if (!isFinite(d)) continue;
+      if (d < bestScore) { bestScore = d; goal = { r, c }; }
+    }
+    if (!goal) return null;
+    if (committed && usable(committed.r, committed.c)) {
+      const dc = dist[committed.r * n + committed.c];
+      if (isFinite(dc) && dc <= bestScore * 1.3) goal = committed;
+    }
+    state.exploreGoal = goal;
+
+    const route = { path: pathFrom(prev, goal), cost: dist[goal.r * n + goal.c] };
+    if (!route.path || route.path.length < 2) return null;
+
+    const next = route.path[1];
+
+    const act = this.turnOrStep(next);
+    const steps = route.path.length - 1;
+    const safeGoal = kb.isSafe(goal.r, goal.c);
+    act.reason = safeGoal
+      ? 'Hunting the gold — the next safe step is toward ('+(goal.r+1)+','+(goal.c+1)+') — ' + describeCell(goal.r, goal.c) +
+        '. Step 1 of ' + steps + ': the next square ('+(next.r+1)+','+(next.c+1)+') is ' + describeCell(next.r, next.c) + '.'
+      : 'Hunting the gold — no provably-safe square is close; taking the safest route to ('+(goal.r+1)+','+(goal.c+1)+'). ' +
+        'Step 1 of ' + steps + ': the next square ('+(next.r+1)+','+(next.c+1)+') is ' + describeCell(next.r, next.c) + '.';
+    act.plan = pathToActions(route.path).slice(0, 8);
+    return act;
+  },
+
+  moveAlong(route, purpose) {
+    const next = route.path[1];
+    const goal = route.path[route.path.length - 1];
+    const act = this.turnOrStep(next);
+    act.reason = purpose + '. Target ('+(goal.r+1)+','+(goal.c+1)+') is ' + describeCell(goal.r, goal.c) +
+      '; moving to ('+(next.r+1)+','+(next.c+1)+').';
+    act.plan = pathToActions(route.path).slice(0, 8);
+    return act;
+  },
+
+  turnOrStep(target) {
+    const a = state.agent;
+    const need = dirBetween(a.r, a.c, target.r, target.c);
+    if (need === a.dir) return { type:'forward' };
+    if ((a.dir + 1) % 4 === need) return { type:'right' };
+    if ((a.dir + 3) % 4 === need) return { type:'left' };
+    return { type:'right' };
+  }
+};
+
+function describeCell(r, c) {
+  const kb = state.kb;
+  if (kb.has('Pit', r, c))    return 'a confirmed pit (lethal)';
+  if (kb.has('Wumpus', r, c)) return 'where the Wumpus was shot (now harmless)';
+  if (kb.isSafe(r, c))        return 'known safe';
+  if (kb.pitCandidates.has(kk(r, c)) && kb.possiblePit(r, c))    return 'suspected pit (breeze nearby)';
+  if (kb.wumpusCandidates.has(kk(r, c)) && kb.possibleWumpus(r, c)) return 'suspected Wumpus (stench nearby)';
+  return 'unknown — no information yet';
+}
+
+/* =====================================================================
+   8. GAME ENGINE
+   ===================================================================== */
+const state = {
+  size: 4,
+  world: null,
+  agent: { r:START.r, c:START.c, dir:START.dir, hasGold:false, arrow:CONFIG.START_ARROWS },
+  visited: new Set(),
+  percepts: new Map(),
+  kb: null,
+  score: 0,
+  actions: 0,
+  status: 'playing',
+  lossReason: '',
+  mode: 'manual',
+  reveal: false,
+  autoPlay: false,
+  autoRetry: true,
+  attempts: 1,
+  history: [],
+  plan: [],
+  reasoning: '',
+  lastAction: null,
+  exploreGoal: null
+};
+
+function observe() {
+  const a = state.agent, kb = state.kb;
+  const p = computePercepts(state.world, a.r, a.c);
+  const prev = state.percepts.get(kk(a.r, a.c)) || {};
+  state.percepts.set(kk(a.r, a.c), Object.assign({}, prev, p));
+  kb.tell('Visited', a.r, a.c);
+  kb.retract('Breeze', a.r, a.c);
+  kb.retract('Stench', a.r, a.c);
+  kb.retract('Glitter', a.r, a.c);
+  if (p.breeze) kb.tell('Breeze', a.r, a.c); else kb.tellNot('Breeze', a.r, a.c);
+  if (p.stench) kb.tell('Stench', a.r, a.c); else kb.tellNot('Stench', a.r, a.c);
+  if (p.glitter) kb.tell('Glitter', a.r, a.c); else kb.tellNot('Glitter', a.r, a.c);
+  kb.infer();
+  return p;
+}
+
+function checkVictory() {
+  const a = state.agent;
+  if (state.status !== 'playing') return false;
+  if (a.hasGold && a.r === START.r && a.c === START.c) {
+    state.status = 'won';
+    state.score += CONFIG.GOLD_BONUS;
+    return true;
+  }
+  return false;
+}
+
+function die(reason) {
+  state.status = 'lost';
+  state.lossReason = reason;
+  state.score += CONFIG.DEATH_PENALTY;
+}
+
+function applyAction(action) {
+  const a = state.agent, world = state.world, kb = state.kb;
+  let detail = '', anim = null, tone = '';
+  const preSnapshot = snapshotState();   // capture undo state before the action
+
+  if (action.type === 'shoot' && a.arrow <= 0) {
+    logAction('Shoot', 'No arrows left — nothing happened.', '', 'warn');
+    state.reasoning = 'Tried to shoot but the quiver is empty.';
+    return null;
+  }
+  if (action.type === 'climb' && (a.r !== START.r || a.c !== START.c)) {
+    logAction('Climb', 'You can only climb out from the start square (1,1).', '', 'warn');
+    state.reasoning = 'Climb is only legal on the start square.';
+    return null;
+  }
+
+  state.actions++;
+  state.score += CONFIG.ACTION_COST;
+  const before = { r:a.r, c:a.c };
+
+  switch (action.type) {
+    case 'forward': {
+      const d = DIRS[a.dir];
+      const nr = a.r + d.dr, nc = a.c + d.dc;
+      if (nr < 0 || nr >= state.size || nc < 0 || nc >= state.size) {
+        detail = 'Bump! A wall blocks the ' + d.name + '.';
+        const k = kk(a.r, a.c);
+        const rec = state.percepts.get(k) || { breeze:false, stench:false, glitter:false };
+        rec.bump = true;
+        state.percepts.set(k, rec);
+        tone = 'warn';
+      } else {
+        a.r = nr; a.c = nc;
+        state.visited.add(kk(a.r, a.c));
+        detail = 'Moved ' + d.name + ' to (' + (a.r+1) + ',' + (a.c+1) + ').';
+        if (world.isPit(a.r, a.c)) { detail = 'Fell into a pit at ('+(a.r+1)+','+(a.c+1)+')!'; die('You fell into a pit.'); tone = 'bad'; }
+        else if (world.isWumpus(a.r, a.c)) { detail = 'The Wumpus caught you at ('+(a.r+1)+','+(a.c+1)+')!'; die('The Wumpus caught you.'); tone = 'bad'; }
+        else {
+          observe();
+          if (checkVictory()) {
+            detail = 'Reached the start square carrying the gold — climbing out!';
+            tone = 'good';
+          }
+        }
+      }
+      break;
+    }
+    case 'left':
+      a.dir = (a.dir + 3) % 4;
+      detail = 'Turned left, now facing ' + DIRS[a.dir].name + '.';
+      break;
+    case 'right':
+      a.dir = (a.dir + 1) % 4;
+      detail = 'Turned right, now facing ' + DIRS[a.dir].name + '.';
+      break;
+    case 'grab': {
+      if (a.hasGold) { detail = 'Already carrying the gold — nothing to grab.'; tone = 'warn'; }
+      else if (world.isGold(a.r, a.c)) {
+        a.hasGold = true; world.goldAlive = false;
+        kb.retract('Gold', a.r, a.c); kb.retract('Glitter', a.r, a.c);
+        kb.tellNot('Gold', a.r, a.c); kb.tellNot('Glitter', a.r, a.c);
+        detail = 'Grabbed the gold at ('+(a.r+1)+','+(a.c+1)+')!';
+        tone = 'good';
+      } else { detail = 'Grabbed at empty air — no gold in this square.'; tone = 'warn'; }
+      break;
+    }
+    case 'shoot': {
+      a.arrow--;
+      state.score += CONFIG.ARROW_COST;
+      const d = DIRS[a.dir];
+      let r = a.r, c = a.c, hit = null;
+      for (;;) {
+        r += d.dr; c += d.dc;
+        if (r < 0 || r >= state.size || c < 0 || c >= state.size) break;
+        if (world.isWumpus(r, c)) { hit = { r, c }; break; }
+      }
+      const endCell = hit ? { r, c } : { r: r - d.dr, c: c - d.dc };
+      if (hit) {
+        world.wumpusAlive = false;
+        kb.killWumpus(hit.r, hit.c);
+        kb.infer();
+        detail = '😱 Scream! The arrow hit the Wumpus at ('+(hit.r+1)+','+(hit.c+1)+').';
+        tone = 'good';
+      } else {
+        detail = 'The arrow flew ' + d.name + ' and smashed into a wall.';
+        tone = 'warn';
+      }
+      anim = { type:'arrow', from:{ r:before.r, c:before.c }, to:endCell, hit:!!hit };
+      break;
+    }
+    case 'climb': {
+      if (a.hasGold) {
+        state.score += CONFIG.GOLD_BONUS;
+        state.status = 'won';
+        detail = 'Climbed out of the cavern carrying the gold!';
+        tone = 'good';
+      } else {
+        state.status = 'lost';
+        state.lossReason = 'You climbed out empty-handed — the gold is still down there.';
+        detail = 'Climbed out without the gold.';
+        tone = 'bad';
+      }
+      break;
+    }
+  }
+
+  state.lastAction = action;
+  state.reasoning = action.reason || state.reasoning;
+  logAction(ACTION_LABEL[action.type], detail, currentPerceptSummary(), tone);
+  /* Record the snapshot so this action can be undone. */
+  if (undoStack.length >= 500) undoStack.shift();
+  undoStack.push(preSnapshot);
+  redoStack = [];
+  refreshUndoRedoButtons();
+  if (state.status !== 'playing') stopAuto();
+  return anim;
+}
+
+function currentPerceptSummary() {
+  const a = state.agent;
+  const p = state.percepts.get(kk(a.r, a.c));
+  if (!p) return '';
+  let s = '';
+  if (p.breeze) s += '💨';
+  if (p.stench) s += '🦨';
+  if (p.glitter) s += '✨';
+  if (p.bump) s += '💥';
+  return s;
+}
+
+function logAction(label, detail, percepts, tone) {
+  state.history.push({
+    n: state.actions, label, detail, percepts,
+    score: state.score, tone: tone || '', pos: { r:state.agent.r, c:state.agent.c }
+  });
+  if (state.history.length > 300) state.history.shift();
+}
+
+/* =====================================================================
+   9. UI RENDERING
+   ===================================================================== */
+const els = {
+  board:$('board'), cells:$('cells'), agent:$('agent'), agentDir:$('agentDir'),
+  statStatus:$('statStatus'), statScore:$('statScore'), statActions:$('statActions'),
+  statArrow:$('statArrow'), statGold:$('statGold'), statMonster:$('statMonster'), boardTag:$('boardTag'), modeTag:$('modeTag'),
+  perceptRow:$('perceptRow'), posTag:$('posTag'), beliefGrid:$('beliefGrid'),
+  beliefLists:$('beliefLists'), kbFacts:$('kbFacts'), kbRules:$('kbRules'), factTag:$('factTag'),
+  reasonText:$('reasonText'), planList:$('planList'), historyList:$('historyList'), histTag:$('histTag'),
+  btnAuto:$('btnAuto'), btnStep:$('btnStep'), speed:$('speed'), speedVal:$('speedVal'),
+  reveal:$('reveal'), retry:$('retry'), modeHint:$('modeHint'),
+  radar:$('radar'), dangerChips:$('dangerChips')
+};
+
+function buildBoard() {
+  const n = state.size;
+  els.cells.style.setProperty('--n', n);
+  els.cells.innerHTML = '';
+  els.cellEls = [];
+  for (let r = 0; r < n; r++) {
+    els.cellEls[r] = [];
+    for (let c = 0; c < n; c++) {
+      const d = document.createElement('div');
+      d.className = 'cell unknown';
+      d.dataset.r = r; d.dataset.c = c;
+      els.cells.appendChild(d);
+      els.cellEls[r][c] = d;
+    }
+  }
+  layoutAgent(true);
+}
+
+function cellRect(r, c) {
+  const n = state.size;
+  const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gap')) || 8;
+  const rect = els.board.getBoundingClientRect();
+  const contentW = rect.width  - gap * 2;
+  const contentH = rect.height - gap * 2;
+  const w = (contentW - gap * (n - 1)) / n;
+  const h = (contentH - gap * (n - 1)) / n;
+  return { x: gap + c * (w + gap), y: gap + r * (h + gap), w, h };
+}
+
+function layoutAgent(instant) {
+  const a = state.agent;
+  const rect = cellRect(a.r, a.c);
+  if (instant) { els.agent.classList.add('instant'); }
+  els.agent.style.width  = rect.w + 'px';
+  els.agent.style.height = rect.h + 'px';
+  els.agent.style.left   = rect.x + 'px';
+  els.agent.style.top    = rect.y + 'px';
+  document.documentElement.style.setProperty('--cell-px', rect.w + 'px');
+  els.agentDir.style.transform = 'rotate(' + ((a.dir * 90) - 90) + 'deg)';
+  if (instant) requestAnimationFrame(() => els.agent.classList.remove('instant'));
+}
+
+function renderBoard() {
+  const n = state.size, world = state.world, reveal = state.reveal || state.status !== 'playing';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const el = els.cellEls[r][c];
+    const k = kk(r, c);
+    const visited = state.visited.has(k);
+    let cls = 'cell', content = '';
+    if (r === START.r && c === START.c) cls += ' start-square';
+    if (visited || reveal) {
+      cls += ' visited';
+      if (world.isPit(r, c)) content = '🕳️';
+      else if (!world.wumpusAlive && world.wumpus.r === r && world.wumpus.c === c) content = '💀';
+      else if (world.isWumpus(r, c)) content = '👹';
+      else if (world.isGold(r, c)) content = '💰';
+    } else {
+      cls += ' unknown'; content = '?';
+    }
+    if (r === state.agent.r && c === state.agent.c) cls += ' current';
+    const p = state.percepts.get(k);
+    let badges = '';
+    if (p) {
+      if (p.breeze) badges += '💨';
+      if (p.stench) badges += '👹🦨';   // monster stench marker
+      if (p.glitter) badges += '✨';
+      if (p.bump) badges += '💥';
+    }
+    el.className = cls;
+    el.innerHTML = '<span class="terrain">' + content + '</span>' +
+                   '<span class="percepts">' + badges + '</span>';
+  }
+  layoutAgent(false);
+  renderScreen();
+}
+
+function renderScreen() {
+  let scr = document.getElementById('screen');
+  if (state.status === 'playing') { if (scr) scr.remove(); return; }
+  if (scr && scr.dataset.status === state.status) return;
+  if (scr) scr.remove();
+  scr = document.createElement('div');
+  scr.id = 'screen';
+  scr.dataset.status = state.status;
+  const win = state.status === 'won';
+  scr.className = 'screen ' + (win ? 'win' : 'lose');
+  scr.innerHTML =
+    '<div><span class="big">' + (win ? '🏆' : '💀') + '</span>' +
+    '<h3>' + (win ? 'Escaped with the gold!' : 'You died in the cavern') + '</h3>' +
+    '<p>' + (win ? 'The Wumpus never stood a chance — the gold is safely out.' : state.lossReason) + '</p>' +
+    '<p><b>Final score: ' + state.score + '</b> · ' + state.actions + ' actions</p>' +
+    '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
+    '<button class="btn" onclick="document.getElementById(\'btnUndo\').click()">↶ Undo</button>' +
+    '<button class="btn primary" onclick="document.getElementById(\'btnNew\').click()">🎲 New Game</button></div></div>';
+  els.board.appendChild(scr);
+  if (win) {
+    for (let i = 0; i < 42; i++) {
+      const c = document.createElement('i');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + '%';
+      c.style.background = ['#facc15','#8b5cf6','#22d3ee','#34d399','#f472b6'][rnd(5)];
+      c.style.animationDuration = (1.6 + Math.random() * 2) + 's';
+      c.style.animationDelay = (Math.random() * 0.9) + 's';
+      scr.appendChild(c);
+    }
+  }
+}
+
+/* --- safety analysis of a square (used by the radar + dpad badges) --- */
+function directionRisk(nr, nc) {
+  const kb = state.kb;
+  if (nr < 0 || nr >= state.size || nc < 0 || nc >= state.size) return { kind:'wall' };
+  if (kb.has('Pit', nr, nc)) return { kind:'pit' };
+  if (kb.has('Wumpus', nr, nc)) return { kind:'wumpus' };
+  if (kb.isSafe(nr, nc)) return { kind:'safe' };
+  if (kb.wumpusCandidates.has(kk(nr, nc)) && kb.possibleWumpus(nr, nc)) return { kind:'suspect-wumpus' };
+  if (kb.pitCandidates.has(kk(nr, nc)) && kb.possiblePit(nr, nc)) return { kind:'suspect-pit' };
+  return { kind:'unknown' };
+}
+
+const RADAR_ICON = { wall:'🧱', safe:'🟢', pit:'🕳', wumpus:'👹',
+                     'suspect-pit':'💨', 'suspect-wumpus':'👹', unknown:'❔' };
+const RADAR_BADGE = { wall:'wall', safe:'SAFE', pit:'🕳 PIT!', wumpus:'👹 WUMPUS!',
+                      'suspect-wumpus':'👹 monster!', 'suspect-pit':'💨 breeze', unknown:'?' };
+const RADAR_TITLE = { wall:'Wall — do not walk there',
+                      safe:'Known safe',
+                      pit:'Confirmed pit — do not walk there!',
+                      wumpus:'Confirmed Wumpus — do not walk there!',
+                      'suspect-pit':'Breeze nearby — a pit may be in this direction',
+                      'suspect-wumpus':'Stench nearby — the Wumpus may be in this direction',
+                      unknown:'Unknown — no information yet' };
+
+function renderControls() {
+  const a = state.agent, kb = state.kb;
+
+  /* 1. Radar: 3×3 area around the agent — icons are the live clues
+     (breeze 💨 / stench 🦨 / monster 👹 / pit 🕳 / safe 🟢) */
+  [0,1,2,3].forEach(dir => {
+    const el = els.radar.querySelector('[data-r="' + dir + '"]');
+    if (!el) return;
+    const nr = a.r + DIRS[dir].dr, nc = a.c + DIRS[dir].dc;
+    const risk = directionRisk(nr, nc);
+    el.className = 'radar-cell ' + (risk.kind === 'safe' ? 'ok' :
+                                  risk.kind === 'pit' || risk.kind === 'wumpus' ? 'bad' :
+                                  risk.kind === 'suspect-pit' || risk.kind === 'suspect-wumpus' ? 'warn' :
+                                  risk.kind === 'wall' ? 'wall' : 'mute');
+    el.textContent = RADAR_ICON[risk.kind];
+    el.title = RADAR_TITLE[risk.kind] + (nr >= 0 && nr < state.size && nc >= 0 && nc < state.size
+      ? ' — square (' + (nr + 1) + ',' + (nc + 1) + ')' : '');
+  });
+
+  /* 1b. Monster / breeze / stench clue on the agent cell itself */
+  const cur = state.percepts.get(kk(a.r, a.c)) || {};
+  const wDead = kb.wumpusDead();
+  const clues = [];
+  if (cur.stench) clues.push('👹');
+  if (cur.breeze) clues.push('💨');
+  if (cur.glitter && !a.hasGold) clues.push('✨');
+  if (cur.bump) clues.push('💥');
+  const centerClue = document.getElementById('radarCenterClue');
+  if (centerClue) centerClue.textContent = clues.join(' ');
+  const centerCell = document.getElementById('radarCenter');
+  if (centerCell) {
+    centerCell.title = 'You' + (cur.stench ? ' — stench: the monster is nearby!' : '') +
+      (cur.breeze ? ' — breeze: a pit is nearby!' : '') +
+      (cur.glitter ? ' — glitter: the gold is here!' : '');
+    centerCell.classList.toggle('danger', !!cur.stench);
+    centerCell.classList.toggle('breeze', !!cur.breeze && !cur.stench);
+  }
+
+  /* 1c. Monster marker on the map itself: the monster appears next to the
+     agent whenever the stench is sensed (monster nearby) */
+  const monEl = document.getElementById('agentMonster');
+  if (monEl) monEl.textContent = (cur.stench && !wDead) ? '👹' : '';
+
+  /* 2. Direction badges (the dpad + centre button) */
+  [0,1,2,3].forEach(dir => {
+    const el = document.querySelector('[data-badge="' + dir + '"]');
+    if (!el) return;
+    const nr = a.r + DIRS[dir].dr, nc = a.c + DIRS[dir].dc;
+    const risk = directionRisk(nr, nc);
+    el.textContent = RADAR_BADGE[risk.kind];
+    el.className = 'badge ' + (risk.kind === 'safe' ? 'ok' :
+                               risk.kind === 'pit' || risk.kind === 'wumpus' ? 'bad' :
+                               risk.kind === 'suspect-pit' || risk.kind === 'suspect-wumpus' ? 'warn' : 'mute');
+    const btn = el.parentElement;
+    if (btn) {
+      btn.classList.remove('ok','warn','bad');
+      if (risk.kind === 'safe') btn.classList.add('ok');
+      else if (risk.kind === 'suspect-pit' || risk.kind === 'suspect-wumpus') btn.classList.add('warn');
+      else if (risk.kind === 'pit' || risk.kind === 'wumpus') btn.classList.add('bad');
+    }
+  });
+  const fwd = document.querySelector('[data-badge="fwd"]');
+  if (fwd) {
+    const dir = a.dir;
+    const nr = a.r + DIRS[dir].dr, nc = a.c + DIRS[dir].dc;
+    const risk = directionRisk(nr, nc);
+    fwd.textContent = RADAR_BADGE[risk.kind];
+    fwd.className = 'badge ' + (risk.kind === 'safe' ? 'ok' :
+                                risk.kind === 'pit' || risk.kind === 'wumpus' ? 'bad' :
+                                risk.kind === 'suspect-pit' || risk.kind === 'suspect-wumpus' ? 'warn' : 'mute');
+  }
+
+  /* 3. Percept / threat chips — breeze & stench are the safety clues;
+     the monster status is shown next to them so you can pick a safe direction */
+  const p = cur;
+  const wConfirmed = kb.wumpusConfirmed();
+  const chips = [];
+  chips.push('<span class="chip ' + (p.breeze ? 'warn' : '') + '" title="Breeze — a pit is adjacent to this square">💨 ' +
+    (p.breeze ? 'Breeze — pit nearby!' : 'No breeze') + '</span>');
+  chips.push('<span class="chip ' + (p.stench ? 'warn' : '') + '" title="Stench — the monster is adjacent to this square">🦨 ' +
+    (p.stench ? 'Stench — monster nearby!' : 'No stench') + '</span>');
+  chips.push('<span class="chip ' + (p.glitter ? 'good' : '') + '">✨ ' +
+    (p.glitter ? 'Glitter — gold here' : 'No glitter') + '</span>');
+  if (wConfirmed)
+    chips.push('<span class="chip bad">👹 Monster at (' + (wConfirmed.r+1) + ',' + (wConfirmed.c+1) + ')</span>');
+  else if (wDead)
+    chips.push('<span class="chip good">💀 Monster gone</span>');
+  else if (p.stench || kb.wumpusCandidates.size)
+    chips.push('<span class="chip warn">👹 Monster nearby?</span>');
+  else
+    chips.push('<span class="chip good">❓ Monster unknown</span>');
+  chips.push(a.hasGold
+    ? '<span class="chip good">💰 Gold in hand</span>'
+    : '<span class="chip">💰 Gold not yet collected</span>');
+  chips.push(p.bump ? '<span class="chip mute">💥 Bump!</span>' : '');
+  els.dangerChips.innerHTML = chips.join('');
+}
+
+function renderStats() {
+  const s = state;
+  els.statStatus.textContent = s.status === 'playing' ? 'Playing' : (s.status === 'won' ? 'Won' : 'Lost');
+  els.statStatus.parentElement.className = 'stat ' + (s.status === 'playing' ? '' : (s.status === 'won' ? 'good' : 'bad'));
+  els.statScore.textContent = s.score;
+  els.statActions.textContent = s.actions;
+  els.statArrow.textContent = s.agent.arrow;
+  els.statGold.textContent = s.agent.hasGold ? 'Held' : (s.world.goldAlive ? 'Down' : '—');
+  els.statMonster.textContent = (s.world && s.world.wumpusAlive) ? '👹' : '💀';
+  els.statMonster.parentElement.className = 'stat ' + (s.world && s.world.wumpusAlive ? 'bad' : 'good');
+  els.boardTag.textContent = s.size + '×' + s.size + (s.reveal ? ' · revealed' : ' · fog of war') +
+                         (s.attempts > 1 ? ' · attempt ' + s.attempts : '');
+  els.modeTag.textContent = s.mode === 'ai'
+    ? 'AI (' + (s.autoPlay ? 'auto' : 'paused') + (s.attempts > 1 ? ' · try ' + s.attempts : '') + ')'
+    : 'Manual';
+  if (els.modeHint) {
+    els.modeHint.innerHTML = s.mode === 'ai'
+      ? '<b>AI is playing.</b> Pick any direction (dpad or arrow keys) to take over that step — ' +
+        'the AI resumes right after.'
+      : '<b>Manual — you choose the direction.</b> The badge under each arrow shows what awaits ahead — ' +
+        '🟢 safe · 💨 breeze (pit nearby) · 🦨 stench (monster nearby) · 🕳 pit! · 👹 monster! · wall.';
+  }
+  els.posTag.textContent = '(' + (s.agent.r + 1) + ',' + (s.agent.c + 1) + ') facing ' + DIRS[s.agent.dir].name;
+  els.btnAuto.textContent = s.autoPlay ? '⏸ Pause' : '▶ Auto-play';
+  els.btnStep.disabled = (s.status !== 'playing');
+  const playing = s.status === 'playing';
+  document.querySelectorAll('[data-dir], [data-act="forward"]').forEach(b => b.disabled = !playing);
+  document.querySelectorAll('[data-act="left"], [data-act="right"], [data-act="grab"], [data-act="shoot"], [data-act="climb"]')
+    .forEach(b => b.disabled = (!playing || s.mode === 'ai'));
+}
+
+function renderPercepts() {
+  const p = state.percepts.get(kk(state.agent.r, state.agent.c));
+  const items = [
+    { on: p && p.breeze,  ic:'💨', t:'Breeze', s:'a pit is adjacent' },
+    { on: p && p.stench,  ic:'🦨', t:'Stench', s:'the Wumpus is adjacent' },
+    { on: p && p.glitter, ic:'✨', t:'Glitter',s:'gold in this square' }
+  ];
+  els.perceptRow.innerHTML = items.map(i =>
+    '<div class="percept' + (i.on ? ' on' : '') + '"><span class="ic">' + i.ic + '</span>' +
+    '<span><b>' + i.t + '</b><br><span style="font-size:10.5px;opacity:.75">' + (i.on ? i.s : 'not sensed') + '</span></span></div>'
+  ).join('');
+}
+
+function renderBeliefs() {
+  const kb = state.kb, n = state.size;
+  let html = '';
+  const safe = [], pit = [], wump = [], unknown = [], known = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    let cls = 'bcell', sym = '?';
+    if (kb.has('Pit', r, c))                     { cls += ' pit';    sym = '🕳'; known.push([r,c]); }
+    else if (kb.has('Wumpus', r, c))              { cls += ' wump';   sym = '👹'; }
+    else if (kb.has('WumpusDead', r, c))          { cls += ' safe';   sym = '💀'; }
+    else if (kb.isSafe(r, c))                     { cls += ' safe';   sym = '✔'; safe.push([r,c]); }
+    else if (kb.pitCandidates.has(kk(r,c)) && kb.possiblePit(r,c))    { cls += ' suspit'; sym='▲'; pit.push([r,c]); }
+    else if (kb.wumpusCandidates.has(kk(r,c)) && kb.possibleWumpus(r,c)){ cls += ' suswump'; sym='👹'; wump.push([r,c]); }
+    else unknown.push([r,c]);
+    if (kb.has('Gold', r, c)) { cls += ' gold'; sym = '💰'; }
+    if (r === state.agent.r && c === state.agent.c) cls += ' here';
+    html += '<div class="' + cls + '" title="(' + (r+1) + ',' + (c+1) + ')">' + sym + '</div>';
+  }
+  els.beliefGrid.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
+  els.beliefGrid.innerHTML = html;
+
+  const fmt = list => list.length ? list.map(p => '(' + (p[0]+1) + ',' + (p[1]+1) + ')').join(' ') : '—';
+  els.beliefLists.innerHTML =
+    '<div class="listrow"><span class="lab">✔ Safe</span><span class="val"><span class="ok">' + safe.length + '</span> — ' + fmt(safe) + '</span></div>' +
+    '<div class="listrow"><span class="lab">▲ Possible pit</span><span class="val"><span class="wn">' + pit.length + '</span> — ' + fmt(pit) + '</span></div>' +
+    '<div class="listrow"><span class="lab">👹 Possible Wumpus</span><span class="val"><span class="wn">' + wump.length + '</span> — ' + fmt(wump) + '</span></div>' +
+    '<div class="listrow"><span class="lab">? Unknown</span><span class="val">' + fmt(unknown) + '</span></div>' +
+    '<div class="listrow"><span class="lab">🕳 Confirmed pits</span><span class="val"><span class="no">' + fmt(known) + '</span></span></div>';
+}
+
+const RULE_TEXT = [
+  '<b>R1</b> Visited(x,y) → ¬Pit(x,y) ∧ ¬Wumpus(x,y)',
+  '<b>R2</b> Glitter(x,y) → Gold(x,y);  Visited(x,y) ∧ ¬Glitter(x,y) → ¬Gold(x,y)',
+  '<b>R3</b> Gold(x,y) → ¬Gold(z)  (exactly one gold)',
+  '<b>R4</b> Wumpus(x,y) → ¬Wumpus(z) (exactly one Wumpus)',
+  '<b>R5</b> Breeze(x,y) ⇔ ∃z∈N(x,y) Pit(z)   ⇒  ¬Breeze(x,y) → ¬Pit(z)',
+  '<b>R6</b> Stench(x,y) ⇔ ∃z∈N(x,y) Wumpus(z) ⇒  ¬Stench(x,y) → ¬Wumpus(z)',
+  '<b>R7</b> Breeze(x,y) ∧ |candidates|=1 → Pit(candidate)   (unit propagation)',
+  '<b>R8</b> Stench(x,y) ∧ |candidates|=1 → Wumpus(candidate) (unit propagation)',
+  '<b>R9</b> ¬Pit(x,y) ∧ ¬Wumpus(x,y) → Safe(x,y)'
+];
+function renderKB() {
+  const facts = Array.from(state.kb.facts).sort();
+  els.factTag.textContent = facts.length + ' facts';
+  els.kbFacts.innerHTML = facts.length
+    ? facts.map(f => '<div class="' + (f[0] === '!' ? 'neg' : 'pos') + '">' + f + '</div>').join('')
+    : '<div style="color:#55688a">knowledge base is empty</div>';
+  els.kbRules.innerHTML = RULE_TEXT.map(r => '<div>' + r + '</div>').join('');
+}
+
+function renderPlan() {
+  els.reasonText.textContent = state.reasoning || 'Ready. The agent starts at (1,1) facing east with one arrow.';
+  if (state.plan && state.plan.length) {
+    els.planList.innerHTML = state.plan.map((s, i) => '<span class="step">' + (i + 1) + '. ' + s + '</span>').join('');
+  } else {
+    els.planList.innerHTML = '<span class="empty">No plan yet — the agent decides its next action from the knowledge base.</span>';
+  }
+}
+
+function renderHistory() {
+  els.histTag.textContent = state.history.length;
+  if (!state.history.length) { els.historyList.innerHTML = '<div style="color:#55688a;font-size:12px">No actions yet.</div>'; return; }
+  els.historyList.innerHTML = state.history.map(h =>
+    '<div class="hentry ' + h.tone + '"><span class="n">#' + h.n + '</span>' +
+    '<span class="a">' + h.label + '</span>' +
+    '<span class="d">' + h.detail + '</span>' +
+    '<span class="p">' + (h.percepts || '') + '</span>' +
+    '<span class="s">' + h.score + '</span></div>'
+  ).join('');
+  els.historyList.scrollTop = els.historyList.scrollHeight;
+}
+
+function render() {
+  renderBoard(); renderControls(); renderStats(); renderPercepts();
+  renderBeliefs(); renderKB(); renderPlan(); renderHistory();
+}
+
+/* =====================================================================
+   10. GAME LOOP, INPUT & BOOTSTRAP
+   ===================================================================== */
+let autoTimer = null;
+
+/* =====================================================================
+    UNDO / REDO
+    ---------------------------------------------------------------------
+    A snapshot of the whole ephemeral game state is captured before every
+    action. Undo restores that snapshot (and pushes the current state onto
+    the redo stack); redo replays it again. Editing the KB/visit/history
+    through restore keeps the "Agent's Mind" panel perfectly in sync.
+    ===================================================================== */
+let undoStack = [];
+let redoStack = [];
+
+function snapshotState() {
+  const w = state.world;
+  return {
+    size: state.size,
+    wumpusAlive: w.wumpusAlive,
+    goldAlive:   w.goldAlive,
+    agent:  { r:state.agent.r, c:state.agent.c, dir:state.agent.dir,
+              hasGold:state.agent.hasGold, arrow:state.agent.arrow },
+    visited: [...state.visited],
+    percepts: [...state.percepts].map(([k, p]) => [k, Object.assign({}, p)]),
+    history: state.history.map(h => Object.assign({}, h, { pos: Object.assign({}, h.pos) })),
+    kb: {
+      facts: [...state.kb.facts],
+      pitCandidates: [...state.kb.pitCandidates],
+      wumpusCandidates: [...state.kb.wumpusCandidates],
+      derivations: [...state.kb.derivations]
+    },
+    score: state.score, actions: state.actions, status: state.status,
+    lossReason: state.lossReason, exploreGoal: state.exploreGoal ? { r:state.exploreGoal.r, c:state.exploreGoal.c } : null,
+    lastAction: state.lastAction ? { type: state.lastAction.type } : null,
+    reasoning: state.reasoning
+  };
+}
+
+function refreshUndoRedoButtons() {
+  ['btnUndo', 'btnRedo'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = false; });
+  const u = document.getElementById('btnUndo'); if (u) u.disabled = !undoStack.length;
+  const r = document.getElementById('btnRedo'); if (r) r.disabled = !redoStack.length;
+}
+
+function restoreState(snap) {
+  state.size = snap.size;
+  state.world.wumpusAlive = snap.wumpusAlive;
+  state.world.goldAlive   = snap.goldAlive;
+  state.agent = Object.assign({}, snap.agent);
+  state.visited = new Set(snap.visited);
+  state.percepts = new Map(snap.percepts.map(([k, p]) => [k, Object.assign({}, p)]));
+  state.history = snap.history.map(h => Object.assign({}, h, { pos: Object.assign({}, h.pos) }));
+  state.kb = new KnowledgeBase(state.size);
+  state.kb.facts = new Set(snap.kb.facts);
+  state.kb.pitCandidates = new Set(snap.kb.pitCandidates);
+  state.kb.wumpusCandidates = new Set(snap.kb.wumpusCandidates);
+  state.kb.derivations = [...snap.kb.derivations];
+  state.score = snap.score; state.actions = snap.actions;
+  state.status = snap.status; state.lossReason = snap.lossReason;
+  state.exploreGoal = snap.exploreGoal ? { r: snap.exploreGoal.r, c: snap.exploreGoal.c } : null;
+  state.lastAction = snap.lastAction;
+  state.reasoning = snap.reasoning;
+  state.plan = [];
+  const scr = document.getElementById('screen'); if (scr) scr.remove();
+  buildBoard();                 // rebuild cell DOM
+  render();
+  refreshUndoRedoButtons();
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  stopAuto();
+  /* the current state becomes the "redo" state */
+  if (redoStack.length >= 500) redoStack.shift();
+  redoStack.push(snapshotState());
+  if (undoStack.length > 500) undoStack.shift();
+  const snap = undoStack.pop();
+  restoreState(snap);
+}
+
+function redo() {
+  if (!redoStack.length) return;
+  stopAuto();
+  if (undoStack.length >= 500) undoStack.shift();
+  undoStack.push(snapshotState());
+  const snap = redoStack.pop();
+  restoreState(snap);
+}
+
+function newGame(size, keepWorld, keepAttempt) {
+  stopAuto();
+  state.size = size;
+  if (!keepAttempt) state.attempts = 1;
+  state.world = (keepWorld && state.world && state.world.size === size)
+      ? state.world.clone() : generateWorld(size);
+  resetGame();
+  if (state.mode === 'ai' && state.status === 'playing') startAuto();
+}
+
+function resetGame() {
+  undoStack = [];
+  redoStack = [];
+  state.world.wumpusAlive = true;
+  state.world.goldAlive   = true;
+  state.agent = { r:START.r, c:START.c, dir:START.dir, hasGold:false, arrow:CONFIG.START_ARROWS };
+  state.visited = new Set([kk(START.r, START.c)]);
+  state.percepts = new Map();
+  state.kb = new KnowledgeBase(state.size);
+  state.score = 0; state.actions = 0;
+  state.status = 'playing'; state.lossReason = '';
+  state.history = []; state.plan = []; state.reasoning = '';
+  state.lastAction = null; state.exploreGoal = null;
+  buildBoard();
+  observe();
+  state.reasoning = 'The agent starts at (1,1) facing east with one arrow. ' +
+    'Percepts here: ' + (currentPerceptSummary() || 'none') + '. Exploring the cavern…';
+  render();
+  refreshUndoRedoButtons();
+}
+
+function scheduleRetry() {
+  state.attempts++;
+  state.reasoning = 'The agent was killed — rolling a fresh cave (attempt ' + state.attempts + ')…';
+  render();
+  setTimeout(() => {
+    newGame(state.size, false, true);
+    state.reasoning = 'Fresh cave (attempt ' + state.attempts + ') — the agent starts again at (1,1) with one arrow.';
+    render();
+    if (state.mode === 'ai') startAuto();
+  }, 1200);
+}
+
+function animateArrow(from, to, hit) {
+  const a = cellRect(from.r, from.c), b = cellRect(to.r, to.c);
+  const el = document.createElement('div');
+  el.className = 'flying-arrow' + (hit ? ' hit' : '');
+  el.textContent = '🏹';
+  el.style.left = (a.x + a.w / 2 - 10) + 'px';
+  el.style.top  = (a.y + a.h / 2 - 12) + 'px';
+  els.board.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.left = (b.x + b.w / 2 - 10) + 'px';
+    el.style.top  = (b.y + b.h / 2 - 12) + 'px';
+    if (!hit) el.style.opacity = '0';
+  }));
+  setTimeout(() => el.remove(), 520);
+  if (hit) {
+    const cell = els.cellEls[to.r][to.c];
+    cell.classList.add('flash');
+    setTimeout(() => cell.classList.remove('flash'), 700);
+  }
+}
+
+function aiStep() {
+  if (state.status !== 'playing') { stopAuto(); render(); return; }
+  let action = null;
+  try { action = AI.decide(); } catch (err) { console.error(err); }
+  if (!action) {
+    state.reasoning = 'No viable action found — the agent stops here.';
+    stopAuto(); render(); return;
+  }
+  state.plan = action.plan || [];
+  const anim = applyAction(action);
+  if (anim && anim.type === 'arrow') animateArrow(anim.from, anim.to, anim.hit);
+  render();
+  if (state.status === 'lost' && state.autoRetry) { scheduleRetry(); return; }
+  if (state.status === 'playing' && state.autoPlay) scheduleNext(anim && anim.type === 'arrow' ? 520 : 0);
+}
+
+function scheduleNext(extra) {
+  clearTimeout(autoTimer);
+  const base = SPEEDS[parseInt(els.speed.value, 10) - 1] || 340;
+  autoTimer = setTimeout(aiStep, base + (extra || 0));
+}
+function startAuto() {
+  state.autoPlay = true;
+  els.btnAuto.textContent = '⏸ Pause';
+  scheduleNext(0);
+}
+function stopAuto() {
+  state.autoPlay = false;
+  clearTimeout(autoTimer);
+  autoTimer = null;
+  els.btnAuto.textContent = '▶ Auto-play';
+}
+
+function manualAction(type) {
+  if (state.status !== 'playing') return;
+  state.plan = [];
+  const act = { type, reason: 'Manual action: ' + ACTION_LABEL[type] + '.' };
+  const anim = applyAction(act);
+  if (anim && anim.type === 'arrow') animateArrow(anim.from, anim.to, anim.hit);
+  render();
+}
+
+/* --- manual direction control: the player only picks a direction, the
+       agent turns to face it (one or two turns) and steps that way.
+       Works in Manual mode AND in AI mode: picking a direction in AI mode
+       takes over that single step, then the AI keeps playing again. ----- */
+function manualDirectionStep(dir) {
+  if (state.status !== 'playing') return;
+  const inAI = state.mode === 'ai';
+  const wasAuto = state.autoPlay;
+  if (inAI) stopAuto();
+  state.plan = [];
+  let anim = null, guard = 0;
+  while (state.agent.dir !== dir && guard++ < 3 && state.status === 'playing') {
+    const right = (state.agent.dir + 1) % 4;
+    const turn = right === dir ? 'right' : 'left';
+    const a = applyAction({ type: turn, reason: 'Manual direction: turning to face ' + DIRS[dir].name + '.' });
+    if (a && a.type === 'arrow') anim = a;
+  }
+  if (state.status === 'playing') {
+    const a = applyAction({ type: 'forward', reason: 'Manual direction: stepping ' + DIRS[dir].name + '.' });
+    if (a && a.type === 'arrow') anim = a;
+  }
+  if (anim && anim.type === 'arrow') animateArrow(anim.from, anim.to, anim.hit);
+  if (inAI) {
+    state.reasoning = 'You took over this step and stepped ' + DIRS[dir].name + ' — the AI resumes right after.';
+    render();
+    if (wasAuto && state.status === 'playing') startAuto();
+  } else {
+    render();
+  }
+}
+
+/* --- event wiring --- */
+$('btnNew').addEventListener('click', () => newGame(state.size, false));
+$('btnRestart').addEventListener('click', () => newGame(state.size, true));
+
+document.querySelectorAll('[data-act]').forEach(b => {
+  b.addEventListener('click', () => {
+    const act = b.dataset.act;
+    if (act === 'forward') {
+      manualDirectionStep(state.agent.dir);
+      return;
+    }
+    if (state.mode === 'ai') { stopAuto(); setMode('manual'); }
+    manualAction(act);
+  });
+});
+
+document.querySelectorAll('[data-dir]').forEach(b => {
+  b.addEventListener('click', () => manualDirectionStep(parseInt(b.dataset.dir, 10)));
+});
+
+document.querySelectorAll('#modeSeg .seg-btn').forEach(b => {
+  b.addEventListener('click', () => setMode(b.dataset.mode));
+});
+function setMode(mode) {
+  if (state.mode === mode && (mode !== 'ai' || state.autoPlay)) return;
+  state.mode = mode;
+  document.querySelectorAll('#modeSeg .seg-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.mode === mode));
+  if (mode === 'ai') {
+    if (state.status !== 'playing') newGame(state.size, false);
+    startAuto();
+  } else {
+    stopAuto();
+  }
+  render();
+}
+
+document.querySelectorAll('#sizeSeg .seg-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    const size = parseInt(b.dataset.size, 10);
+    if (size === state.size) return;
+    document.querySelectorAll('#sizeSeg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+    newGame(size, false);
+  });
+});
+
+$('btnStep').addEventListener('click', () => {
+  if (state.mode !== 'ai') { setMode('ai'); stopAuto(); }
+  else stopAuto();
+  aiStep();
+});
+$('btnAuto').addEventListener('click', () => {
+  if (state.mode !== 'ai') { setMode('ai'); return; }
+  if (state.status !== 'playing') { newGame(state.size, false); startAuto(); return; }
+  if (state.autoPlay) stopAuto(); else startAuto();
+});
+els.speed.addEventListener('input', () => {
+  els.speedVal.textContent = SPEEDS[parseInt(els.speed.value, 10) - 1] + 'ms';
+  if (state.autoPlay) scheduleNext(0);
+});
+els.reveal.addEventListener('change', e => { state.reveal = e.target.checked; render(); });
+els.retry.addEventListener('change', e => { state.autoRetry = e.target.checked; });
+
+/* --- undo / redo controls --- */
+$('btnUndo').addEventListener('click', undo);
+$('btnRedo').addEventListener('click', redo);
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const k = e.key.toLowerCase();
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && (k === 'z' || k === 'y')) {
+    e.preventDefault();
+    if (k === 'z' && !e.shiftKey) { undo(); return; }
+    if (k === 'y' || (k === 'z' && e.shiftKey)) { redo(); return; }
+  }
+  let dir = null, type = null;
+  if (k === 'arrowup') dir = 0;
+  else if (k === 'arrowdown') dir = 2;
+  else if (k === 'arrowleft') dir = 3;
+  else if (k === 'arrowright') dir = 1;
+  else if (k === 'g') type = 'grab';
+  else if (k === 's') type = 'shoot';
+  else if (k === 'c') type = 'climb';
+  if (dir === null && !type) return;
+  e.preventDefault();
+  if (dir !== null) { manualDirectionStep(dir); return; }
+  if (state.mode === 'ai') { stopAuto(); setMode('manual'); }
+  if (state.status !== 'playing') return;
+  manualAction(type);
+});
+
+if (window.ResizeObserver) new ResizeObserver(() => layoutAgent(true)).observe(els.board);
+window.addEventListener('resize', () => layoutAgent(true));
+
+/* --- bootstrap --- */
+els.speedVal.textContent = SPEEDS[parseInt(els.speed.value, 10) - 1] + 'ms';
+newGame(4, false);
+
+window.Wumpus = {
+  state, newGame, applyAction, AI, generateWorld, isSolvable, KnowledgeBase,
+  manualDirectionStep, undo, redo
+};
+})();
+</script>
+</body>
+</html>
